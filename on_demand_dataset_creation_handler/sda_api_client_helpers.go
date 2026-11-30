@@ -133,7 +133,7 @@ func (oddch *onDemandDatasatCreationHandler) triggerDatasetCreation(ctx context.
 		if metadataType == metadata_models.MetadataFileTypeRems {
 			continue
 		}
-		fileDownloadPaths[metadataFileAccession] = fmt.Sprintf("METADATA/%s.xml.c4gh", metadataType.String())
+		fileDownloadPaths[metadataFileAccession] = fmt.Sprintf("%s/METADATA/%s.xml.c4gh", datasetAccession, metadataType.String())
 	}
 
 	imageAccessionFileNames, err := database.ListOnDemandDatasetImageFileAccessions(ctx, datasetAccession)
@@ -143,7 +143,7 @@ func (oddch *onDemandDatasatCreationHandler) triggerDatasetCreation(ctx context.
 
 	for imageAccession, imageFileNames := range imageAccessionFileNames {
 		for fileAccession, baseFileName := range imageFileNames {
-			fileDownloadPaths[fileAccession] = fmt.Sprintf("IMAGES/IMAGE_%s/%s.c4gh", imageAccession, baseFileName)
+			fileDownloadPaths[fileAccession] = fmt.Sprintf("%s/IMAGES/IMAGE_%s/%s.c4gh", datasetAccession, imageAccession, baseFileName)
 		}
 	}
 

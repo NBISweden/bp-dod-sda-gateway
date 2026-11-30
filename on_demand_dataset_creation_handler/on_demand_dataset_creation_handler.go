@@ -293,19 +293,19 @@ func (oddch *onDemandDatasatCreationHandler) pollAndProcess(datasetAccession str
 		case "verified":
 			var fileAccession string
 			switch {
-			case strings.Contains(metadataFile.InboxPath, metadata_models.MetadataFileTypeDataset.String()):
+			case strings.Contains(metadataFile.InboxPath, metadata_models.MetadataFileTypeDataset.String()+".xml"):
 				fileAccession = datasetMetadataFiles[metadata_models.MetadataFileTypeDataset]
-			case strings.Contains(metadataFile.InboxPath, metadata_models.MetadataFileTypeImage.String()):
+			case strings.Contains(metadataFile.InboxPath, metadata_models.MetadataFileTypeImage.String()+".xml"):
 				fileAccession = datasetMetadataFiles[metadata_models.MetadataFileTypeImage]
-			case strings.Contains(metadataFile.InboxPath, metadata_models.MetadataFileTypeObservation.String()):
+			case strings.Contains(metadataFile.InboxPath, metadata_models.MetadataFileTypeObservation.String()+".xml"):
 				fileAccession = datasetMetadataFiles[metadata_models.MetadataFileTypeObservation]
-			case strings.Contains(metadataFile.InboxPath, metadata_models.MetadataFileTypeObserver.String()):
+			case strings.Contains(metadataFile.InboxPath, metadata_models.MetadataFileTypeObserver.String()+".xml"):
 				fileAccession = datasetMetadataFiles[metadata_models.MetadataFileTypeObserver]
-			case strings.Contains(metadataFile.InboxPath, metadata_models.MetadataFileTypePolicy.String()):
+			case strings.Contains(metadataFile.InboxPath, metadata_models.MetadataFileTypePolicy.String()+".xml"):
 				fileAccession = datasetMetadataFiles[metadata_models.MetadataFileTypePolicy]
-			case strings.Contains(metadataFile.InboxPath, metadata_models.MetadataFileTypeSample.String()):
+			case strings.Contains(metadataFile.InboxPath, metadata_models.MetadataFileTypeSample.String()+".xml"):
 				fileAccession = datasetMetadataFiles[metadata_models.MetadataFileTypeSample]
-			case strings.Contains(metadataFile.InboxPath, metadata_models.MetadataFileTypeStaining.String()):
+			case strings.Contains(metadataFile.InboxPath, metadata_models.MetadataFileTypeStaining.String()+".xml"):
 				fileAccession = datasetMetadataFiles[metadata_models.MetadataFileTypeStaining]
 			default:
 			}
