@@ -51,7 +51,17 @@ func InitPostgresSQLDatabase(options ...func(config *dbConfig)) error {
 		return fmt.Errorf("failed to setup postgres connect config: %w", err)
 	}
 
-	pg.db = otelsql.OpenDB(pqConnectConfig)
+	pg.db = otelsql.OpenDB(pqConnectConfig,
+		otelsql.WithAttributes(
+			semconv.DBSystemPostgreSQL,
+		),
+		otelsql.WithSpanOptions(otelsql.SpanOptions{
+			OmitConnResetSession: true,
+			OmitConnectorConnect: true,
+			OmitConnPrepare:      true,
+			OmitRows:             true,
+			OmitConnQuery:        true,
+		}))
 	if err := pg.db.Ping(); err != nil {
 		_ = pg.Close()
 
