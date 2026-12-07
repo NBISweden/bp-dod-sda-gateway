@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
 ### Added
 - Support for Metadata Standard v3.0.0, origin datasets of both v2.0.0 and v3.0.0 are supported
 - Go representation of the new v3.0.0 annotator, ontology and annotation_task xsd structures
