@@ -1,4 +1,4 @@
-// Package metadata_models: file contains go representation of xsd structure: https://github.com/imi-bigpicture/bigpicture-metaflex/blob/2.0.0/src/BP.common.xsd
+// Package metadata_models: file contains go representation of xsd structure: https://github.com/imi-bigpicture/bigpicture-metaflex/blob/v2.0.0/src/BP.common.xsd and https://github.com/imi-bigpicture/bigpicture-metaflex/blob/v3.0.0/src/BP.common.xsd
 package metadata_models
 
 import (
@@ -14,10 +14,73 @@ type Reference struct {
 }
 
 type FileBaseType struct {
-	Filename            string `xml:"filename,attr"`
-	ChecksumMethod      string `xml:"checksum_method,attr"`
-	Checksum            string `xml:"checksum,attr"`
+	Filename       string `xml:"filename,attr"`
+	ChecksumMethod string `xml:"checksum_method,attr"`
+	// Checksum is required in v2.0.0, optional in v3.0.0
+	Checksum string `xml:"checksum,attr,omitempty"`
+	// UnencryptedChecksum is optional in v2.0.0, required in v3.0.0
 	UnencryptedChecksum string `xml:"unencrypted_checksum,attr,omitempty"`
+}
+
+// NullableReference represents a nillable bp:ReferenceType element
+type NullableReference struct {
+	Value *Reference
+	Nil   bool
+}
+
+func (nr *NullableReference) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
+	if nr.Nil {
+		start.Attr = append(start.Attr,
+			xml.Attr{
+				Name: xml.Name{
+					Local: "xmlns:xsi",
+				},
+				Value: "http://www.w3.org/2001/XMLSchema-instance", // nolint:revive
+			},
+			xml.Attr{
+				Name: xml.Name{
+					Local: "xsi:nil",
+				},
+				Value: "true",
+			},
+		)
+
+		if err := e.EncodeToken(start); err != nil {
+			return err
+		}
+
+		return e.EncodeToken(start.End())
+	}
+
+	if nr.Value == nil {
+		return e.EncodeElement(nil, start)
+	}
+
+	return e.EncodeElement(*nr.Value, start)
+}
+
+func (nr *NullableReference) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	for _, a := range start.Attr {
+		// nolint:revive
+		if a.Name.Space == "http://www.w3.org/2001/XMLSchema-instance" &&
+			a.Name.Local == "nil" &&
+			a.Value == "true" {
+			nr.Nil = true
+
+			// consume element
+			var discard any
+
+			return d.DecodeElement(&discard, &start)
+		}
+	}
+
+	var v Reference
+	if err := d.DecodeElement(&v, &start); err != nil {
+		return err
+	}
+	nr.Value = &v
+
+	return nil
 }
 
 type ObjectType struct {

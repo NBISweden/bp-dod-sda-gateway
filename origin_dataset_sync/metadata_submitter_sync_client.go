@@ -25,6 +25,12 @@ import (
 
 type originDataset struct {
 	models.OriginDataset
+	// Annotator, Ontology and AnnotationTask metadata are optional and only present in metadata standard v3.0.0.
+	// They are only referenced from annotations, which are not part of on demand datasets, so they are parsed but not persisted.
+	Annotator      *metadata_models.AnnotatorSet
+	Ontology       *metadata_models.OntologySet
+	AnnotationTask *metadata_models.AnnotationTaskSet
+
 	files []*fileInfo
 }
 
@@ -93,6 +99,15 @@ func (ods *originDatasetSync) getOriginDatasetMetadata(ctx context.Context, data
 		case "METADATA/annotation.xml":
 			xmlDecoder := xml.NewDecoder(rc)
 			err = xmlDecoder.Decode(&od.Annotation)
+		case "METADATA/annotator.xml":
+			xmlDecoder := xml.NewDecoder(rc)
+			err = xmlDecoder.Decode(&od.Annotator)
+		case "METADATA/ontology.xml":
+			xmlDecoder := xml.NewDecoder(rc)
+			err = xmlDecoder.Decode(&od.Ontology)
+		case "METADATA/annotation_task.xml":
+			xmlDecoder := xml.NewDecoder(rc)
+			err = xmlDecoder.Decode(&od.AnnotationTask)
 		case "METADATA/observation.xml":
 			xmlDecoder := xml.NewDecoder(rc)
 			err = xmlDecoder.Decode(&od.Observation)

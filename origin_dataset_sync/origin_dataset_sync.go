@@ -167,8 +167,6 @@ func (ods *originDatasetSync) syncOriginDataset(ctx context.Context, datasetAcce
 	ctx, span := observability.StartSpan(ctx, "syncOriginDataset", attribute.String("dataset-accession", datasetAccession))
 	defer span.End()
 
-	// TODO md standard v3
-
 	od, err := ods.getOriginDatasetMetadata(ctx, datasetAccession)
 	if err != nil {
 		return fmt.Errorf("failed to get origin dataset metadata: %w", err)
@@ -200,8 +198,13 @@ func (ods *originDatasetSync) syncOriginDataset(ctx context.Context, datasetAcce
 	}
 
 	// Check that required xml files are present
-	if od.Dataset == nil {
+	if od.Dataset == nil || len(od.Dataset.Dataset) == 0 {
 		span.Warn("dataset.xml not found, skipping dataset")
+
+		return nil
+	}
+	if version := metadata_models.ParseMetadataStandardVersion(od.Dataset.Dataset[0].MetadataStandard); !version.Supported() {
+		span.Warn("metadata standard version not supported, skipping dataset", slog.String("metadata-standard", od.Dataset.Dataset[0].MetadataStandard))
 
 		return nil
 	}
@@ -224,6 +227,17 @@ func (ods *originDatasetSync) syncOriginDataset(ctx context.Context, datasetAcce
 		span.Warn("staining.xml not found, skipping dataset")
 
 		return nil
+	}
+
+	// unencrypted_checksum is required for image files in metadata standard v3.0.0 which is used for generated on demand datasets
+	for _, image := range od.Image.Images {
+		for _, file := range image.Files.Files {
+			if file.UnencryptedChecksum == "" {
+				span.Warn("image file does not have an unencrypted checksum, skipping dataset", slog.String("image-alias", image.Alias), slog.String("image-file", file.Filename))
+
+				return nil
+			}
+		}
 	}
 
 	tx, err := database.BeginTransaction(ctx)

@@ -1,4 +1,4 @@
-// Package metadata_models: file contains go representation of xsd structure: https://github.com/imi-bigpicture/bigpicture-metaflex/blob/2.0.0/src/BP.observation.xsd
+// Package metadata_models: file contains go representation of xsd structure: https://github.com/imi-bigpicture/bigpicture-metaflex/blob/v2.0.0/src/BP.observation.xsd and https://github.com/imi-bigpicture/bigpicture-metaflex/blob/v3.0.0/src/BP.observation.xsd
 package metadata_models
 
 import "encoding/xml"
@@ -10,7 +10,7 @@ type ObservationSet struct {
 
 type Observation struct {
 	ObjectType
-	// Observation is either linked to an AnnotationRef, CaseRef, BiologicalBeingRef, SpecimenRef, BlockRef, SlideRef, ImageRef
+	// Observation is either linked to an AnnotationRef (only v2.0.0, removed in v3.0.0), CaseRef, BiologicalBeingRef, SpecimenRef, BlockRef, SlideRef, ImageRef
 	AnnotationRef      *Reference          `xml:"ANNOTATION_REF,omitempty"`
 	CaseRef            *Reference          `xml:"CASE_REF,omitempty"`
 	BiologicalBeingRef *Reference          `xml:"BIOLOGICAL_BEING_REF,omitempty"`

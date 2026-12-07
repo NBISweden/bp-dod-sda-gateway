@@ -2,6 +2,7 @@ package dataset_on_demand_service
 
 import (
 	"context"
+	"encoding/xml"
 	"testing"
 
 	"github.com/NBISweden/bp-dod-sda-gateway/models"
@@ -59,6 +60,33 @@ func TestBuildOnDemandDataset(t *testing.T) {
 					"dataset1_image_1_accession": {},
 					"dataset1_image_2_accession": {},
 					"dataset1_image_3_accession": {},
+				},
+			},
+		}, {
+			name: "mixed_v2_v3_origin_datasets",
+			originDatasets: map[string]*models.OriginDataset{
+				"dataset1": generateTestOriginDataset("dataset1"),
+				"dataset2": generateTestOriginDatasetV3("dataset2"),
+				"dataset3": generateTestOriginDatasetV3("dataset3"),
+			},
+			imageAccessions: map[string]map[string]struct{}{
+				"dataset1": {
+					"dataset1_image_1_accession": {},
+				}, "dataset2": {
+					"dataset2_image_1_accession": {},
+					"dataset2_image_2_accession": {},
+				}, "dataset3": {
+					"dataset3_image_3_accession": {},
+				},
+			},
+		}, {
+			name: "1_image_v3",
+			originDatasets: map[string]*models.OriginDataset{
+				"dataset1": generateTestOriginDatasetV3("dataset1"),
+			},
+			imageAccessions: map[string]map[string]struct{}{
+				"dataset1": {
+					"dataset1_image_1_accession": {},
 				},
 			},
 		}, {
@@ -262,8 +290,79 @@ func TestBuildOnDemandDataset(t *testing.T) {
 
 			assert.Equal(t, len(onDemandDataset.DatasetMetadata.MetadataSet.Dataset[0].ImageRef), expectedImageCount)
 			assert.Equal(t, len(onDemandDataset.ImageMetadata.MetadataSet.Images), expectedImageCount)
+
+			assertMetadataStandardV3(t, onDemandDataset)
 		})
 	}
+}
+
+// assertMetadataStandardV3 asserts that the on demand dataset fulfills the metadata standard v3.0.0 requirements that differ from v2.0.0
+func assertMetadataStandardV3(t *testing.T, onDemandDataset *models.OnDemandDataset) {
+	t.Helper()
+
+	dataset := onDemandDataset.DatasetMetadata.MetadataSet.Dataset[0]
+	assert.Equal(t, "3.0.0", dataset.MetadataStandard)
+	assert.Equal(t, metadata_models.MetadataStandardVersion3, metadata_models.ParseMetadataStandardVersion(dataset.MetadataStandard))
+	if assert.NotNil(t, dataset.Description) {
+		assert.Equal(t, "On Demand Dataset", *dataset.Description)
+	}
+	if assert.NotNil(t, dataset.BigpictureNode) {
+		assert.Equal(t, metadata_models.BigpictureNodeOther, *dataset.BigpictureNode)
+	}
+	assert.Empty(t, dataset.AnnotationRef)
+	assert.Nil(t, dataset.LandingPageRef)
+
+	for _, image := range onDemandDataset.ImageMetadata.MetadataSet.Images {
+		for _, file := range image.Files.Files {
+			assert.Empty(t, file.Checksum, "encrypted checksum should not be included in on demand dataset")
+			assert.NotEmpty(t, file.UnencryptedChecksum)
+		}
+	}
+
+	for _, observation := range onDemandDataset.ObservationMetadata.MetadataSet.Observations {
+		assert.Nil(t, observation.AnnotationRef)
+	}
+
+	if onDemandDataset.ObserverMetadata != nil {
+		for _, observer := range onDemandDataset.ObserverMetadata.MetadataSet.Observers {
+			assert.Nil(t, observer.ObserverType)
+		}
+	}
+
+	datasetXML, err := xml.Marshal(onDemandDataset.DatasetMetadata.MetadataSet)
+	assert.NoError(t, err)
+	assert.Contains(t, string(datasetXML), "<DESCRIPTION>On Demand Dataset</DESCRIPTION>")
+	assert.Contains(t, string(datasetXML), "<METADATA_STANDARD>3.0.0</METADATA_STANDARD><DATASET_TYPE>Whole slide imaging</DATASET_TYPE><BIGPICTURE_NODE>Other</BIGPICTURE_NODE>")
+	assert.NotContains(t, string(datasetXML), "LANDING_PAGE_REF")
+
+	imageXML, err := xml.Marshal(onDemandDataset.ImageMetadata.MetadataSet)
+	assert.NoError(t, err)
+	assert.NotContains(t, string(imageXML), ` checksum="`)
+	assert.Contains(t, string(imageXML), ` unencrypted_checksum="`)
+
+	if onDemandDataset.ObserverMetadata != nil {
+		observerXML, err := xml.Marshal(onDemandDataset.ObserverMetadata.MetadataSet)
+		assert.NoError(t, err)
+		assert.NotContains(t, string(observerXML), "OBSERVER_TYPE")
+	}
+}
+
+// generateTestOriginDatasetV3 generates a test origin dataset following metadata standard v3.0.0
+func generateTestOriginDatasetV3(datasetName string) *models.OriginDataset {
+	originDataset := generateTestOriginDataset(datasetName)
+
+	originDataset.Dataset.Dataset[0].MetadataStandard = "3.0.0"
+	originDataset.Dataset.Dataset[0].Description = new(datasetName + " description")
+	originDataset.Dataset.Dataset[0].BigpictureNode = new(metadata_models.BigpictureNodeNonClinical)
+	originDataset.Dataset.Dataset[0].LandingPageRef = &metadata_models.Reference{
+		Alias:     datasetName + "_landing_page_alias",
+		Accession: datasetName + "_landing_page_accession",
+	}
+	for i := range originDataset.Observer.Observers {
+		originDataset.Observer.Observers[i].ObserverType = nil
+	}
+
+	return originDataset
 }
 
 func generateTestOriginDataset(datasetName string) *models.OriginDataset {
@@ -654,14 +753,14 @@ func generateTestOriginDataset(datasetName string) *models.OriginDataset {
 						Alias:     datasetName + "_observer_1_alias",
 						Accession: datasetName + "_observer_1_accession",
 					},
-					ObserverType: "test",
+					ObserverType: new("Human"),
 					Attributes:   &attributes,
 				}, {
 					ObjectType: metadata_models.ObjectType{
 						Alias:     datasetName + "_observer_2_alias",
 						Accession: datasetName + "_observer_2_accession",
 					},
-					ObserverType: "test",
+					ObserverType: new("Human"),
 					Attributes:   &attributes,
 				},
 			},

@@ -13,11 +13,10 @@ import (
 
 // buildOnDemandDataset builds the On Demand Dataset from the origin dataset and the selected images
 // All the aliases in the resulting metadata will be replaced with the relative accession to ensure the aliases for the entities are unique within the created dataset
+// Origin datasets can be of metadata standard v2.0.0 or v3.0.0, the resulting metadata is always generated as v3.0.0
 func buildOnDemandDataset(ctx context.Context, originDatasets map[string]*models.OriginDataset, datasetImages map[string]map[string]struct{}) *models.OnDemandDataset {
 	_, span := observability.StartSpan(ctx, "buildOnDemandDataset")
 	defer span.End()
-
-	// TODO md standard v3
 
 	datasetAccession := accession.GenerateAccession(accession.Dataset)
 
@@ -144,6 +143,8 @@ func buildOnDemandDataset(ctx context.Context, originDatasets map[string]*models
 
 				for i, imageFile := range originImage.Files.Files {
 					originImage.Files.Files[i].Filename = fmt.Sprintf("IMAGES/IMAGE_%s/%s", originImage.Accession, filepath.Base(imageFile.Filename))
+					// The checksum of the encrypted file is not relevant as files are re-encrypted with the users key before download
+					originImage.Files.Files[i].Checksum = ""
 				}
 				originImage.Alias = originImage.Accession
 				originImage.ImageOf.Alias = originImage.ImageOf.Accession
@@ -335,6 +336,8 @@ func buildOnDemandDataset(ctx context.Context, originDatasets map[string]*models
 						continue
 					}
 					originObserver.Alias = originObserver.Accession
+					// OBSERVER_TYPE only exists in v2.0.0
+					originObserver.ObserverType = nil
 					observers[originObserver.Accession] = originObserver
 
 					break
@@ -352,15 +355,17 @@ func buildOnDemandDataset(ctx context.Context, originDatasets map[string]*models
 				},
 				Title:                    "On Demand Dataset",
 				ShortName:                "On Demand Dataset",
-				Description:              nil,
+				Description:              new("On Demand Dataset"),
 				Version:                  "1.0.0",
-				MetadataStandard:         "2.0.0",
+				MetadataStandard:         metadata_models.GeneratedMetadataStandard,
 				DatasetOwnerContactEmail: nil,
 				DatasetType:              []string{"Whole slide imaging"},
+				BigpictureNode:           new(metadata_models.BigpictureNodeOther),
 				ImageRef:                 nil,
 				AnnotationRef:            nil,
 				ObservationRef:           nil,
 				ComplementsDatasetRef:    nil,
+				LandingPageRef:           nil,
 				Attributes: &metadata_models.NullableAttributes{
 					Value: &metadata_models.Attributes{
 						StringAttributes: []metadata_models.StringAttribute{
@@ -406,6 +411,8 @@ func buildOnDemandDataset(ctx context.Context, originDatasets map[string]*models
 	}
 
 	for _, observation := range observations {
+		// ANNOTATION_REF only exists in v2.0.0, annotations are not included in on demand datasets
+		observation.AnnotationRef = nil
 		dodDatasetMetadata.ObservationMetadata.MetadataSet.Observations = append(dodDatasetMetadata.ObservationMetadata.MetadataSet.Observations, observation)
 
 		dodDatasetMetadata.DatasetMetadata.MetadataSet.Dataset[0].ObservationRef = append(dodDatasetMetadata.DatasetMetadata.MetadataSet.Dataset[0].ObservationRef, metadata_models.Reference{
