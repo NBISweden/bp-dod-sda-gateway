@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -130,7 +129,7 @@ func (ods *originDatasetSync) getOriginDatasetMetadata(ctx context.Context, data
 				break
 			}
 			if len(remsEntry.Rems) != 1 {
-				err = errors.New("rems set has more than one rems entry")
+				break
 			}
 			workflowID, parseErr := strconv.Atoi(remsEntry.Rems[0].WorkflowId)
 			if parseErr != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 
 	"github.com/NBISweden/bp-dod-sda-gateway/models"
 	"github.com/NBISweden/bp-dod-sda-gateway/models/metadata_models"
@@ -55,13 +56,10 @@ func buildOnDemandDataset(ctx context.Context, originDatasets map[string]*models
 	}
 
 	// store objects in map with accession -> object to ensure no duplicates in case multiple images reference same entities
-	slides := make(map[string]metadata_models.Slide)
-	blocks := make(map[string]metadata_models.Block)
-	specimens := make(map[string]metadata_models.Specimen)
-	biologicalBeings := make(map[string]metadata_models.BiologicalBeing)
-	cases := make(map[string]metadata_models.Case)
-	stainings := make(map[string]metadata_models.Staining)
+	entities := newSampleEntities()
 	observations := make(map[string]metadata_models.Observation)
+	// accessions of the images and sample entities included in the on demand dataset, used to find the observations to include
+	included := newIncludedAccessions()
 	observers := make(map[string]metadata_models.Observer)
 	remsEntries := make(map[int]metadata_models.Rems)
 
@@ -70,12 +68,13 @@ func buildOnDemandDataset(ctx context.Context, originDatasets map[string]*models
 
 		// Just add policies from one origin dataset as they should all be the same
 		if len(originDataset.Policy.Policies) != 0 {
-			dodDatasetMetadata.PolicyMetadata.MetadataSet.Policies = originDataset.Policy.Policies[:1]
-			dodDatasetMetadata.PolicyMetadata.MetadataSet.Policies[0].Alias = dodDatasetMetadata.PolicyMetadata.MetadataSet.Policies[0].Accession
-			dodDatasetMetadata.PolicyMetadata.MetadataSet.Policies[0].DatasetRef = metadata_models.Reference{
+			policy := originDataset.Policy.Policies[0]
+			policy.Alias = policy.Accession
+			policy.DatasetRef = metadata_models.Reference{
 				Alias:     dodDatasetMetadata.Accession,
 				Accession: dodDatasetMetadata.Accession,
 			}
+			dodDatasetMetadata.PolicyMetadata.MetadataSet.Policies = []metadata_models.Policy{policy}
 		}
 
 		if remsEntry, ok := remsEntries[originDataset.RemsWorkflowID]; ok {
@@ -130,218 +129,43 @@ func buildOnDemandDataset(ctx context.Context, originDatasets map[string]*models
 			}
 		}
 
-		imagesInDataset := datasetImages[originDatasetAccession]
+		index := newOriginDatasetIndex(originDataset)
 
-		for imageAccession := range imagesInDataset {
-			var slideAccession string
-
-			for _, originImage := range originDataset.Image.Images {
-				if originImage.Accession != imageAccession {
-					continue
-				}
-				slideAccession = originImage.ImageOf.Accession
-
-				for i, imageFile := range originImage.Files.Files {
-					originImage.Files.Files[i].Filename = fmt.Sprintf("IMAGES/IMAGE_%s/%s", originImage.Accession, filepath.Base(imageFile.Filename))
-					// The checksum of the encrypted file is not relevant as files are re-encrypted with the users key before download
-					originImage.Files.Files[i].Checksum = ""
-				}
-				originImage.Alias = originImage.Accession
-				originImage.ImageOf.Alias = originImage.ImageOf.Accession
-				dodDatasetMetadata.ImageMetadata.MetadataSet.Images = append(dodDatasetMetadata.ImageMetadata.MetadataSet.Images, originImage)
-
-				break
-			}
-
-			var blockAccession string
-			var stainingAccession string
-
-			for _, originSlide := range originDataset.Sample.Slides {
-				if originSlide.Accession != slideAccession {
-					continue
-				}
-				blockAccession = originSlide.CreatedFromRef.Accession
-				stainingAccession = originSlide.StainingInformationRef.Accession
-
-				originSlide.Alias = originSlide.Accession
-				originSlide.CreatedFromRef.Alias = originSlide.CreatedFromRef.Accession
-				originSlide.StainingInformationRef.Alias = originSlide.StainingInformationRef.Accession
-				slides[slideAccession] = originSlide
-
-				break
-			}
-
-			var specimenAccessions []string
-
-			for _, originBlock := range originDataset.Sample.Blocks {
-				if originBlock.Accession != blockAccession {
-					continue
-				}
-				originBlock.Alias = originBlock.Accession
-				for i, specimenRef := range originBlock.SampledFromRef {
-					originBlock.SampledFromRef[i].Alias = originBlock.SampledFromRef[i].Accession
-					specimenAccessions = append(specimenAccessions, specimenRef.Accession)
-				}
-				blocks[blockAccession] = originBlock
-
-				break
-			}
-
-			var biologicalBeingAccessions []string
-			var caseAccessions []string
-
-			currentSpecimenCount := len(specimens)
-			for _, originSpecimen := range originDataset.Sample.Specimens {
-				if currentSpecimenCount+len(specimenAccessions) == len(specimens) {
-					break
-				}
-				var found bool
-				for _, specimenAccession := range specimenAccessions {
-					if originSpecimen.Accession == specimenAccession {
-						found = true
-
-						break
-					}
-				}
-				if !found {
-					continue
-				}
-				biologicalBeingAccessions = append(biologicalBeingAccessions, originSpecimen.ExtractedFromRef.Accession)
-				if originSpecimen.PartOfCaseRef != nil {
-					originSpecimen.PartOfCaseRef.Alias = originSpecimen.PartOfCaseRef.Accession
-					caseAccessions = append(caseAccessions, originSpecimen.PartOfCaseRef.Accession)
-				}
-				originSpecimen.Alias = originSpecimen.Accession
-				originSpecimen.ExtractedFromRef.Alias = originSpecimen.ExtractedFromRef.Accession
-				specimens[originSpecimen.Accession] = originSpecimen
-			}
-
-			currentBiologicalBeings := len(biologicalBeings)
-			for _, biologicalBeingsAccession := range biologicalBeingAccessions {
-				if currentBiologicalBeings+len(biologicalBeingAccessions) == len(biologicalBeings) {
-					break
-				}
-
-				for _, originBiologicalBeing := range originDataset.Sample.BiologicalBeings {
-					if originBiologicalBeing.Accession != biologicalBeingsAccession {
-						continue
-					}
-					originBiologicalBeing.Alias = originBiologicalBeing.Accession
-					biologicalBeings[originBiologicalBeing.Accession] = originBiologicalBeing
-				}
-			}
-
-			currentCases := len(cases)
-			for _, caseAccession := range caseAccessions {
-				if currentCases+len(caseAccessions) == len(cases) {
-					break
-				}
-
-				for _, originCase := range originDataset.Sample.Cases {
-					if originCase.Accession != caseAccession {
-						continue
-					}
-					originCase.Alias = originCase.Accession
-					originCase.BiologicalBeingRef.Alias = originCase.BiologicalBeingRef.Accession
-					cases[originCase.Accession] = originCase
-				}
-			}
-
-			for _, originStaining := range originDataset.Staining.Staining {
-				if originStaining.Accession != stainingAccession {
-					continue
-				}
-				originStaining.Alias = originStaining.Accession
-				stainings[originStaining.Accession] = originStaining
-
-				break
-			}
-
-			var observerAccessions []string
-			for _, originObservation := range originDataset.Observation.Observations {
-				// nolint: nestif
-				if (originObservation.SlideRef != nil && originObservation.SlideRef.Accession == slideAccession) ||
-					(originObservation.BlockRef != nil && originObservation.BlockRef.Accession == blockAccession) ||
-					(originObservation.ImageRef != nil && originObservation.ImageRef.Accession == imageAccession) {
-					for i, observerReference := range originObservation.ObserverRef {
-						originObservation.ObserverRef[i].Alias = originObservation.ObserverRef[i].Accession
-						observerAccessions = append(observerAccessions, observerReference.Accession)
-					}
-					originObservation.Alias = originObservation.Accession
-					if originObservation.SlideRef != nil {
-						originObservation.SlideRef.Alias = originObservation.SlideRef.Accession
-					}
-					if originObservation.BlockRef != nil {
-						originObservation.BlockRef.Alias = originObservation.BlockRef.Accession
-					}
-					if originObservation.ImageRef != nil {
-						originObservation.ImageRef.Alias = originObservation.ImageRef.Accession
-					}
-					observations[originObservation.Accession] = originObservation
-
-					continue
-				}
-
-				for _, biologicalBeingAccession := range biologicalBeingAccessions {
-					if originObservation.BiologicalBeingRef != nil && originObservation.BiologicalBeingRef.Accession == biologicalBeingAccession {
-						for i, observerReference := range originObservation.ObserverRef {
-							originObservation.ObserverRef[i].Alias = originObservation.ObserverRef[i].Accession
-							observerAccessions = append(observerAccessions, observerReference.Accession)
-						}
-						originObservation.BiologicalBeingRef.Alias = originObservation.BiologicalBeingRef.Accession
-						observations[originObservation.Accession] = originObservation
-
-						break
-					}
-				}
-
-				for _, casesAccession := range caseAccessions {
-					if originObservation.CaseRef != nil && originObservation.CaseRef.Accession == casesAccession {
-						originObservation.CaseRef.Alias = originObservation.CaseRef.Accession
-						for i, observerReference := range originObservation.ObserverRef {
-							originObservation.ObserverRef[i].Alias = originObservation.ObserverRef[i].Accession
-							observerAccessions = append(observerAccessions, observerReference.Accession)
-						}
-						observations[originObservation.Accession] = originObservation
-
-						break
-					}
-				}
-
-				if originObservation.SpecimenRef != nil {
-					for _, specimenAccession := range specimenAccessions {
-						if originObservation.SpecimenRef.Accession != specimenAccession {
-							continue
-						}
-						for i, observerReference := range originObservation.ObserverRef {
-							originObservation.ObserverRef[i].Alias = originObservation.ObserverRef[i].Accession
-							observerAccessions = append(observerAccessions, observerReference.Accession)
-						}
-						originObservation.Alias = originObservation.Accession
-						originObservation.SpecimenRef.Alias = originObservation.SpecimenRef.Accession
-						observations[originObservation.Accession] = originObservation
-
-						break
-					}
-				}
-			}
-
-			if len(observerAccessions) == 0 || originDataset.Observer == nil {
+		for imageAccession := range datasetImages[originDatasetAccession] {
+			image, ok := index.images[imageAccession]
+			if !ok {
 				continue
 			}
+			image.Files.Files = slices.Clone(image.Files.Files)
+			for i := range image.Files.Files {
+				image.Files.Files[i].Filename = fmt.Sprintf("IMAGES/IMAGE_%s/%s", image.Accession, filepath.Base(image.Files.Files[i].Filename))
+				// The checksum of the encrypted file is not relevant as files are re-encrypted with the users key before download
+				image.Files.Files[i].Checksum = ""
+			}
+			image.Alias = image.Accession
+			image.ImageOf.Alias = image.ImageOf.Accession
+			dodDatasetMetadata.ImageMetadata.MetadataSet.Images = append(dodDatasetMetadata.ImageMetadata.MetadataSet.Images, image)
+			included.images[image.Accession] = struct{}{}
 
-			for _, originObserver := range originDataset.Observer.Observers {
-				for _, observerAccession := range observerAccessions {
-					if originObserver.Accession != observerAccession {
-						continue
-					}
-					originObserver.Alias = originObserver.Accession
-					// OBSERVER_TYPE only exists in v2.0.0
-					originObserver.ObserverType = nil
-					observers[originObserver.Accession] = originObserver
+			entities.addSampleChain(index, image.ImageOf.Accession, included)
+		}
 
-					break
+		for _, observation := range originDataset.Observation.Observations {
+			if !observationLinkedTo(&observation, included) {
+				continue
+			}
+			observation = normaliseObservation(observation)
+			observations[observation.Accession] = observation
+
+			for _, observerRef := range observation.ObserverRef {
+				observer, ok := index.observers[observerRef.Accession]
+				if !ok {
+					continue
 				}
+				observer.Alias = observer.Accession
+				// OBSERVER_TYPE only exists in v2.0.0
+				observer.ObserverType = nil
+				observers[observer.Accession] = observer
 			}
 		}
 	}
@@ -391,28 +215,26 @@ func buildOnDemandDataset(ctx context.Context, originDatasets map[string]*models
 		})
 	}
 
-	for _, slide := range slides {
+	for _, slide := range entities.slides {
 		dodDatasetMetadata.SampleMetadata.MetadataSet.Slides = append(dodDatasetMetadata.SampleMetadata.MetadataSet.Slides, slide)
 	}
-	for _, block := range blocks {
+	for _, block := range entities.blocks {
 		dodDatasetMetadata.SampleMetadata.MetadataSet.Blocks = append(dodDatasetMetadata.SampleMetadata.MetadataSet.Blocks, block)
 	}
-	for _, specimen := range specimens {
+	for _, specimen := range entities.specimens {
 		dodDatasetMetadata.SampleMetadata.MetadataSet.Specimens = append(dodDatasetMetadata.SampleMetadata.MetadataSet.Specimens, specimen)
 	}
-	for _, biologicalBeing := range biologicalBeings {
+	for _, biologicalBeing := range entities.biologicalBeings {
 		dodDatasetMetadata.SampleMetadata.MetadataSet.BiologicalBeings = append(dodDatasetMetadata.SampleMetadata.MetadataSet.BiologicalBeings, biologicalBeing)
 	}
-	for _, mdCase := range cases {
+	for _, mdCase := range entities.cases {
 		dodDatasetMetadata.SampleMetadata.MetadataSet.Cases = append(dodDatasetMetadata.SampleMetadata.MetadataSet.Cases, mdCase)
 	}
-	for _, staining := range stainings {
+	for _, staining := range entities.stainings {
 		dodDatasetMetadata.StainingMetadata.MetadataSet.Staining = append(dodDatasetMetadata.StainingMetadata.MetadataSet.Staining, staining)
 	}
 
 	for _, observation := range observations {
-		// ANNOTATION_REF only exists in v2.0.0, annotations are not included in on demand datasets
-		observation.AnnotationRef = nil
 		dodDatasetMetadata.ObservationMetadata.MetadataSet.Observations = append(dodDatasetMetadata.ObservationMetadata.MetadataSet.Observations, observation)
 
 		dodDatasetMetadata.DatasetMetadata.MetadataSet.Dataset[0].ObservationRef = append(dodDatasetMetadata.DatasetMetadata.MetadataSet.Dataset[0].ObservationRef, metadata_models.Reference{
@@ -438,4 +260,207 @@ func buildOnDemandDataset(ctx context.Context, originDatasets map[string]*models
 	}
 
 	return dodDatasetMetadata
+}
+
+// originDatasetIndex indexes the entities of an origin dataset by accession
+type originDatasetIndex struct {
+	images           map[string]metadata_models.Image
+	slides           map[string]metadata_models.Slide
+	blocks           map[string]metadata_models.Block
+	specimens        map[string]metadata_models.Specimen
+	biologicalBeings map[string]metadata_models.BiologicalBeing
+	cases            map[string]metadata_models.Case
+	stainings        map[string]metadata_models.Staining
+	observers        map[string]metadata_models.Observer
+}
+
+func indexByAccession[T any](entities []T, accessionOf func(*T) string) map[string]T {
+	index := make(map[string]T, len(entities))
+	for i := range entities {
+		index[accessionOf(&entities[i])] = entities[i]
+	}
+
+	return index
+}
+
+func newOriginDatasetIndex(originDataset *models.OriginDataset) *originDatasetIndex {
+	index := &originDatasetIndex{
+		images:           indexByAccession(originDataset.Image.Images, func(e *metadata_models.Image) string { return e.Accession }),
+		slides:           indexByAccession(originDataset.Sample.Slides, func(e *metadata_models.Slide) string { return e.Accession }),
+		blocks:           indexByAccession(originDataset.Sample.Blocks, func(e *metadata_models.Block) string { return e.Accession }),
+		specimens:        indexByAccession(originDataset.Sample.Specimens, func(e *metadata_models.Specimen) string { return e.Accession }),
+		biologicalBeings: indexByAccession(originDataset.Sample.BiologicalBeings, func(e *metadata_models.BiologicalBeing) string { return e.Accession }),
+		cases:            indexByAccession(originDataset.Sample.Cases, func(e *metadata_models.Case) string { return e.Accession }),
+		stainings:        indexByAccession(originDataset.Staining.Staining, func(e *metadata_models.Staining) string { return e.Accession }),
+		observers:        map[string]metadata_models.Observer{},
+	}
+	if originDataset.Observer != nil {
+		index.observers = indexByAccession(originDataset.Observer.Observers, func(e *metadata_models.Observer) string { return e.Accession })
+	}
+
+	return index
+}
+
+// sampleEntities holds the sample and staining entities included in the on demand dataset, with aliases replaced by accessions
+type sampleEntities struct {
+	slides           map[string]metadata_models.Slide
+	blocks           map[string]metadata_models.Block
+	specimens        map[string]metadata_models.Specimen
+	biologicalBeings map[string]metadata_models.BiologicalBeing
+	cases            map[string]metadata_models.Case
+	stainings        map[string]metadata_models.Staining
+}
+
+func newSampleEntities() *sampleEntities {
+	return &sampleEntities{
+		slides:           make(map[string]metadata_models.Slide),
+		blocks:           make(map[string]metadata_models.Block),
+		specimens:        make(map[string]metadata_models.Specimen),
+		biologicalBeings: make(map[string]metadata_models.BiologicalBeing),
+		cases:            make(map[string]metadata_models.Case),
+		stainings:        make(map[string]metadata_models.Staining),
+	}
+}
+
+// addSampleChain adds the slide with slideAccession, and the staining, block, specimens, biological beings and cases it is linked to.
+// The accessions of the added slide, block, specimens, biological beings and cases are added to included
+func (se *sampleEntities) addSampleChain(index *originDatasetIndex, slideAccession string, included *includedAccessions) {
+	slide, ok := index.slides[slideAccession]
+	if !ok {
+		return
+	}
+	slide.Alias = slide.Accession
+	slide.CreatedFromRef.Alias = slide.CreatedFromRef.Accession
+	slide.StainingInformationRef.Alias = slide.StainingInformationRef.Accession
+	se.slides[slide.Accession] = slide
+	included.slides[slide.Accession] = struct{}{}
+
+	if staining, ok := index.stainings[slide.StainingInformationRef.Accession]; ok {
+		staining.Alias = staining.Accession
+		se.stainings[staining.Accession] = staining
+	}
+
+	block, ok := index.blocks[slide.CreatedFromRef.Accession]
+	if !ok {
+		return
+	}
+	block.Alias = block.Accession
+	block.SampledFromRef = slices.Clone(block.SampledFromRef)
+	for i := range block.SampledFromRef {
+		block.SampledFromRef[i].Alias = block.SampledFromRef[i].Accession
+	}
+	se.blocks[block.Accession] = block
+	included.blocks[block.Accession] = struct{}{}
+
+	for _, specimenRef := range block.SampledFromRef {
+		se.addSpecimen(index, specimenRef.Accession, included)
+	}
+}
+
+// addSpecimen adds the specimen with specimenAccession, and the biological being and case it is linked to
+func (se *sampleEntities) addSpecimen(index *originDatasetIndex, specimenAccession string, included *includedAccessions) {
+	if _, ok := se.specimens[specimenAccession]; ok {
+		return
+	}
+	specimen, ok := index.specimens[specimenAccession]
+	if !ok {
+		return
+	}
+	specimen.Alias = specimen.Accession
+	specimen.ExtractedFromRef.Alias = specimen.ExtractedFromRef.Accession
+	specimen.PartOfCaseRef = referenceWithAccessionAlias(specimen.PartOfCaseRef)
+	se.specimens[specimen.Accession] = specimen
+	included.specimens[specimen.Accession] = struct{}{}
+
+	if biologicalBeing, ok := index.biologicalBeings[specimen.ExtractedFromRef.Accession]; ok {
+		biologicalBeing.Alias = biologicalBeing.Accession
+		se.biologicalBeings[biologicalBeing.Accession] = biologicalBeing
+		included.biologicalBeings[biologicalBeing.Accession] = struct{}{}
+	}
+
+	if specimen.PartOfCaseRef == nil {
+		return
+	}
+	if mdCase, ok := index.cases[specimen.PartOfCaseRef.Accession]; ok {
+		mdCase.Alias = mdCase.Accession
+		mdCase.BiologicalBeingRef.Alias = mdCase.BiologicalBeingRef.Accession
+		se.cases[mdCase.Accession] = mdCase
+		included.cases[mdCase.Accession] = struct{}{}
+	}
+}
+
+// includedAccessions holds the accessions of the images and sample entities included in the on demand dataset, per entity type
+type includedAccessions struct {
+	images           map[string]struct{}
+	slides           map[string]struct{}
+	blocks           map[string]struct{}
+	specimens        map[string]struct{}
+	biologicalBeings map[string]struct{}
+	cases            map[string]struct{}
+}
+
+func newIncludedAccessions() *includedAccessions {
+	return &includedAccessions{
+		images:           make(map[string]struct{}),
+		slides:           make(map[string]struct{}),
+		blocks:           make(map[string]struct{}),
+		specimens:        make(map[string]struct{}),
+		biologicalBeings: make(map[string]struct{}),
+		cases:            make(map[string]struct{}),
+	}
+}
+
+// observationLinkedTo returns true if the observation is about one of the included images or sample entities
+func observationLinkedTo(observation *metadata_models.Observation, included *includedAccessions) bool {
+	for _, link := range []struct {
+		ref        *metadata_models.Reference
+		accessions map[string]struct{}
+	}{
+		{ref: observation.ImageRef, accessions: included.images},
+		{ref: observation.SlideRef, accessions: included.slides},
+		{ref: observation.BlockRef, accessions: included.blocks},
+		{ref: observation.SpecimenRef, accessions: included.specimens},
+		{ref: observation.BiologicalBeingRef, accessions: included.biologicalBeings},
+		{ref: observation.CaseRef, accessions: included.cases},
+	} {
+		if link.ref == nil {
+			continue
+		}
+		if _, ok := link.accessions[link.ref.Accession]; ok {
+			return true
+		}
+	}
+
+	return false
+}
+
+// normaliseObservation returns a copy of the observation with all aliases replaced by accessions, without modifying the origin observation
+func normaliseObservation(observation metadata_models.Observation) metadata_models.Observation {
+	observation.Alias = observation.Accession
+	observation.CaseRef = referenceWithAccessionAlias(observation.CaseRef)
+	observation.BiologicalBeingRef = referenceWithAccessionAlias(observation.BiologicalBeingRef)
+	observation.SpecimenRef = referenceWithAccessionAlias(observation.SpecimenRef)
+	observation.BlockRef = referenceWithAccessionAlias(observation.BlockRef)
+	observation.SlideRef = referenceWithAccessionAlias(observation.SlideRef)
+	observation.ImageRef = referenceWithAccessionAlias(observation.ImageRef)
+	// ANNOTATION_REF only exists in v2.0.0, annotations are not included in on demand datasets
+	observation.AnnotationRef = nil
+	observation.ObserverRef = slices.Clone(observation.ObserverRef)
+	for i := range observation.ObserverRef {
+		observation.ObserverRef[i].Alias = observation.ObserverRef[i].Accession
+	}
+
+	return observation
+}
+
+// referenceWithAccessionAlias returns a copy of ref with the alias replaced by the accession, or nil if ref is nil
+func referenceWithAccessionAlias(ref *metadata_models.Reference) *metadata_models.Reference {
+	if ref == nil {
+		return nil
+	}
+
+	return &metadata_models.Reference{
+		Alias:     ref.Accession,
+		Accession: ref.Accession,
+	}
 }

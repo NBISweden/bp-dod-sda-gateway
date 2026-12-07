@@ -365,6 +365,11 @@ func generateTestOriginDatasetV3(datasetName string) *models.OriginDataset {
 	return originDataset
 }
 
+const (
+	testEncryptedChecksum   = "0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8"
+	testUnencryptedChecksum = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+)
+
 func generateTestOriginDataset(datasetName string) *models.OriginDataset {
 	attributes := metadata_models.NullableAttributes{
 		Value: &metadata_models.Attributes{
@@ -438,8 +443,11 @@ func generateTestOriginDataset(datasetName string) *models.OriginDataset {
 						Value: &metadata_models.Attributes{
 							StringAttributes: []metadata_models.StringAttribute{
 								{
-									Tag:   "set_attr_1/string_attr_1",
-									Value: nil,
+									Tag: "set_attr_1/string_attr_1",
+									Value: &metadata_models.NullableString{
+										Value: nil,
+										Nil:   true,
+									},
 								},
 							},
 						},
@@ -497,6 +505,12 @@ func generateTestOriginDataset(datasetName string) *models.OriginDataset {
 						}, {
 							Alias:     datasetName + "_observation_5_alias",
 							Accession: datasetName + "_observation_5_accession",
+						}, {
+							Alias:     datasetName + "_observation_6_alias",
+							Accession: datasetName + "_observation_6_accession",
+						}, {
+							Alias:     datasetName + "_observation_7_alias",
+							Accession: datasetName + "_observation_7_accession",
 						},
 					},
 					ComplementsDatasetRef: nil,
@@ -515,23 +529,25 @@ func generateTestOriginDataset(datasetName string) *models.OriginDataset {
 						Alias:     datasetName + "_slide_1_alias",
 						Accession: datasetName + "_slide_1_accession",
 					},
-					ImageType: metadata_models.ImageTypeChoice{},
+					ImageType: metadata_models.ImageTypeChoice{
+						WSIImage: new(""),
+					},
 					Files: metadata_models.ImageFiles{
 						Files: []metadata_models.ImageFile{
 							{
 								FileBaseType: metadata_models.FileBaseType{
 									Filename:            datasetName + "/image_1/file_1",
-									ChecksumMethod:      "sha256",
-									Checksum:            "123",
-									UnencryptedChecksum: "123",
+									ChecksumMethod:      "SHA256",
+									Checksum:            testEncryptedChecksum,
+									UnencryptedChecksum: testUnencryptedChecksum,
 								},
 								FileType: "dcm",
 							}, {
 								FileBaseType: metadata_models.FileBaseType{
 									Filename:            datasetName + "/image_1/file_2",
-									ChecksumMethod:      "sha256",
-									Checksum:            "123",
-									UnencryptedChecksum: "123",
+									ChecksumMethod:      "SHA256",
+									Checksum:            testEncryptedChecksum,
+									UnencryptedChecksum: testUnencryptedChecksum,
 								},
 								FileType: "dcm",
 							},
@@ -547,23 +563,25 @@ func generateTestOriginDataset(datasetName string) *models.OriginDataset {
 						Alias:     datasetName + "_slide_2_alias",
 						Accession: datasetName + "_slide_2_accession",
 					},
-					ImageType: metadata_models.ImageTypeChoice{},
+					ImageType: metadata_models.ImageTypeChoice{
+						WSIImage: new(""),
+					},
 					Files: metadata_models.ImageFiles{
 						Files: []metadata_models.ImageFile{
 							{
 								FileBaseType: metadata_models.FileBaseType{
 									Filename:            datasetName + "/image_2/file_1",
-									ChecksumMethod:      "sha256",
-									Checksum:            "123",
-									UnencryptedChecksum: "123",
+									ChecksumMethod:      "SHA256",
+									Checksum:            testEncryptedChecksum,
+									UnencryptedChecksum: testUnencryptedChecksum,
 								},
 								FileType: "dcm",
 							}, {
 								FileBaseType: metadata_models.FileBaseType{
 									Filename:            datasetName + "/image_2/file_2",
-									ChecksumMethod:      "sha256",
-									Checksum:            "123",
-									UnencryptedChecksum: "123",
+									ChecksumMethod:      "SHA256",
+									Checksum:            testEncryptedChecksum,
+									UnencryptedChecksum: testUnencryptedChecksum,
 								},
 								FileType: "dcm",
 							},
@@ -579,23 +597,25 @@ func generateTestOriginDataset(datasetName string) *models.OriginDataset {
 						Alias:     datasetName + "_slide_2_alias",
 						Accession: datasetName + "_slide_2_accession",
 					},
-					ImageType: metadata_models.ImageTypeChoice{},
+					ImageType: metadata_models.ImageTypeChoice{
+						WSIImage: new(""),
+					},
 					Files: metadata_models.ImageFiles{
 						Files: []metadata_models.ImageFile{
 							{
 								FileBaseType: metadata_models.FileBaseType{
 									Filename:            datasetName + "/image_3/file_1",
-									ChecksumMethod:      "sha256",
-									Checksum:            "123",
-									UnencryptedChecksum: "123",
+									ChecksumMethod:      "SHA256",
+									Checksum:            testEncryptedChecksum,
+									UnencryptedChecksum: testUnencryptedChecksum,
 								},
 								FileType: "dcm",
 							}, {
 								FileBaseType: metadata_models.FileBaseType{
 									Filename:            datasetName + "/image_3/file_2",
-									ChecksumMethod:      "sha256",
-									Checksum:            "123",
-									UnencryptedChecksum: "123",
+									ChecksumMethod:      "SHA256",
+									Checksum:            testEncryptedChecksum,
+									UnencryptedChecksum: testUnencryptedChecksum,
 								},
 								FileType: "dcm",
 							},
@@ -624,15 +644,21 @@ func generateTestOriginDataset(datasetName string) *models.OriginDataset {
 						},
 					},
 					Statement: metadata_models.Statement{
-						StatementType:    "test",
-						StatementStatus:  "pending",
-						CodeAttributes:   nil,
-						CustomAttributes: nil,
+						StatementType:   "Diagnosis",
+						StatementStatus: "Summary",
+						CodeAttributes: &metadata_models.NullableCodeAttributes{
+							Nil: true,
+						},
+						CustomAttributes: &metadata_models.NullableAttributes{
+							Nil: true,
+						},
 						Freetext: &metadata_models.NullableString{
 							Value: new("test observation"),
 							Nil:   false,
 						},
-						Attributes: nil,
+						Attributes: &metadata_models.NullableAttributes{
+							Nil: true,
+						},
 					},
 					Attributes: &attributes,
 				}, {
@@ -651,17 +677,23 @@ func generateTestOriginDataset(datasetName string) *models.OriginDataset {
 						},
 					},
 					Statement: metadata_models.Statement{
-						StatementType:    "test",
-						StatementStatus:  "pending",
-						CodeAttributes:   nil,
-						CustomAttributes: nil,
+						StatementType:   "Diagnosis",
+						StatementStatus: "Summary",
+						CodeAttributes: &metadata_models.NullableCodeAttributes{
+							Nil: true,
+						},
+						CustomAttributes: &metadata_models.NullableAttributes{
+							Nil: true,
+						},
 						Freetext: &metadata_models.NullableString{
 							Value: new("test observer observation"),
 							Nil:   false,
 						},
-						Attributes: nil,
+						Attributes: &metadata_models.NullableAttributes{
+							Nil: true,
+						},
 					},
-					Attributes: nil,
+					Attributes: &attributes,
 				}, {
 					ObjectType: metadata_models.ObjectType{
 						Alias:     datasetName + "_observation_3_alias",
@@ -678,15 +710,21 @@ func generateTestOriginDataset(datasetName string) *models.OriginDataset {
 						},
 					},
 					Statement: metadata_models.Statement{
-						StatementType:    "test",
-						StatementStatus:  "pending",
-						CodeAttributes:   nil,
-						CustomAttributes: nil,
+						StatementType:   "Diagnosis",
+						StatementStatus: "Summary",
+						CodeAttributes: &metadata_models.NullableCodeAttributes{
+							Nil: true,
+						},
+						CustomAttributes: &metadata_models.NullableAttributes{
+							Nil: true,
+						},
 						Freetext: &metadata_models.NullableString{
 							Value: new("test specimen observation"),
 							Nil:   false,
 						},
-						Attributes: nil,
+						Attributes: &metadata_models.NullableAttributes{
+							Nil: true,
+						},
 					},
 					Attributes: &attributes,
 				}, {
@@ -705,15 +743,21 @@ func generateTestOriginDataset(datasetName string) *models.OriginDataset {
 						},
 					},
 					Statement: metadata_models.Statement{
-						StatementType:    "test",
-						StatementStatus:  "pending",
-						CodeAttributes:   nil,
-						CustomAttributes: nil,
+						StatementType:   "Diagnosis",
+						StatementStatus: "Summary",
+						CodeAttributes: &metadata_models.NullableCodeAttributes{
+							Nil: true,
+						},
+						CustomAttributes: &metadata_models.NullableAttributes{
+							Nil: true,
+						},
 						Freetext: &metadata_models.NullableString{
 							Value: new("test specimen observation"),
 							Nil:   false,
 						},
-						Attributes: nil,
+						Attributes: &metadata_models.NullableAttributes{
+							Nil: true,
+						},
 					},
 					Attributes: &attributes,
 				}, {
@@ -732,15 +776,85 @@ func generateTestOriginDataset(datasetName string) *models.OriginDataset {
 						},
 					},
 					Statement: metadata_models.Statement{
-						StatementType:    "test",
-						StatementStatus:  "pending",
-						CodeAttributes:   nil,
-						CustomAttributes: nil,
+						StatementType:   "Diagnosis",
+						StatementStatus: "Summary",
+						CodeAttributes: &metadata_models.NullableCodeAttributes{
+							Nil: true,
+						},
+						CustomAttributes: &metadata_models.NullableAttributes{
+							Nil: true,
+						},
 						Freetext: &metadata_models.NullableString{
 							Value: new("test image observation"),
 							Nil:   false,
 						},
-						Attributes: nil,
+						Attributes: &metadata_models.NullableAttributes{
+							Nil: true,
+						},
+					},
+					Attributes: &attributes,
+				}, {
+					ObjectType: metadata_models.ObjectType{
+						Alias:     datasetName + "_observation_6_alias",
+						Accession: datasetName + "_observation_6_accession",
+					},
+					BiologicalBeingRef: &metadata_models.Reference{
+						Alias:     datasetName + "_biological_being_1_alias",
+						Accession: datasetName + "_biological_being_1_accession",
+					},
+					ObserverRef: []metadata_models.Reference{
+						{
+							Alias:     datasetName + "_observer_2_alias",
+							Accession: datasetName + "_observer_2_accession",
+						},
+					},
+					Statement: metadata_models.Statement{
+						StatementType:   "Finding",
+						StatementStatus: "Distinct",
+						CodeAttributes: &metadata_models.NullableCodeAttributes{
+							Nil: true,
+						},
+						CustomAttributes: &metadata_models.NullableAttributes{
+							Nil: true,
+						},
+						Freetext: &metadata_models.NullableString{
+							Nil: true,
+						},
+						Attributes: &metadata_models.NullableAttributes{
+							Nil: true,
+						},
+					},
+					Attributes: &attributes,
+				}, {
+					ObjectType: metadata_models.ObjectType{
+						Alias:     datasetName + "_observation_7_alias",
+						Accession: datasetName + "_observation_7_accession",
+					},
+					CaseRef: &metadata_models.Reference{
+						Alias:     datasetName + "_case_1_alias",
+						Accession: datasetName + "_case_1_accession",
+					},
+					ObserverRef: []metadata_models.Reference{
+						{
+							Alias:     datasetName + "_observer_2_alias",
+							Accession: datasetName + "_observer_2_accession",
+						},
+					},
+					Statement: metadata_models.Statement{
+						StatementType:   "Finding",
+						StatementStatus: "Distinct",
+						CodeAttributes: &metadata_models.NullableCodeAttributes{
+							Nil: true,
+						},
+						CustomAttributes: &metadata_models.NullableAttributes{
+							Nil: true,
+						},
+						Freetext: &metadata_models.NullableString{
+							Nil: true,
+						},
+						Attributes: &metadata_models.NullableAttributes{
+							Nil: true,
+						},
 					},
 					Attributes: &attributes,
 				},
@@ -933,5 +1047,120 @@ func generateTestOriginDataset(datasetName string) *models.OriginDataset {
 				},
 			},
 		},
+	}
+}
+
+func TestBuildOnDemandDatasetObservations(t *testing.T) {
+	for _, tc := range []struct {
+		name                  string
+		imageAccessions       map[string]struct{}
+		wantObservations      []string
+		wantObservers         []string
+		wantSpecimens         []string
+		wantBiologicalBeings  []string
+		wantCases             []string
+		wantNoObserverMetdata bool
+	}{
+		{
+			name:            "image_1",
+			imageAccessions: map[string]struct{}{"dataset1_image_1_accession": {}},
+			// observation_4 and observation_5 reference accessions of the wrong entity type and should not be included
+			wantObservations: []string{
+				"dataset1_observation_1_accession", // image
+				"dataset1_observation_2_accession", // block
+				"dataset1_observation_3_accession", // specimen
+				"dataset1_observation_6_accession", // biological being
+				"dataset1_observation_7_accession", // case
+			},
+			wantObservers:        []string{"dataset1_observer_1_accession", "dataset1_observer_2_accession"},
+			wantSpecimens:        []string{"dataset1_specimen_1_accession", "dataset1_specimen_2_accession"},
+			wantBiologicalBeings: []string{"dataset1_biological_being_1_accession", "dataset1_biological_being_2_accession"},
+			wantCases:            []string{"dataset1_case_1_accession"},
+		}, {
+			name:                  "image_2",
+			imageAccessions:       map[string]struct{}{"dataset1_image_2_accession": {}},
+			wantObservations:      nil,
+			wantNoObserverMetdata: true,
+			wantSpecimens:         []string{"dataset1_specimen_3_accession"},
+			wantBiologicalBeings:  []string{"dataset1_biological_being_2_accession"},
+			wantCases:             nil,
+		}, {
+			name:            "image_2_and_3_same_slide",
+			imageAccessions: map[string]struct{}{"dataset1_image_2_accession": {}, "dataset1_image_3_accession": {}},
+			// image_2 and image_3 are images of the same slide, sample entities should not be duplicated
+			wantObservations:      nil,
+			wantNoObserverMetdata: true,
+			wantSpecimens:         []string{"dataset1_specimen_3_accession"},
+			wantBiologicalBeings:  []string{"dataset1_biological_being_2_accession"},
+			wantCases:             nil,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			originDataset := generateTestOriginDataset("dataset1")
+
+			onDemandDataset := buildOnDemandDataset(
+				context.Background(),
+				map[string]*models.OriginDataset{"dataset1": originDataset},
+				map[string]map[string]struct{}{"dataset1": tc.imageAccessions},
+			)
+
+			// The origin dataset should not be modified when building the on demand dataset
+			assert.Equal(t, generateTestOriginDataset("dataset1"), originDataset)
+
+			var gotObservations []string
+			for _, observation := range onDemandDataset.ObservationMetadata.MetadataSet.Observations {
+				gotObservations = append(gotObservations, observation.Accession)
+
+				assert.Equal(t, observation.Accession, observation.Alias)
+				for _, ref := range []*metadata_models.Reference{
+					observation.ImageRef,
+					observation.SlideRef,
+					observation.BlockRef,
+					observation.SpecimenRef,
+					observation.BiologicalBeingRef,
+					observation.CaseRef,
+				} {
+					if ref != nil {
+						assert.Equal(t, ref.Accession, ref.Alias)
+					}
+				}
+				for _, ref := range observation.ObserverRef {
+					assert.Equal(t, ref.Accession, ref.Alias)
+				}
+			}
+			assert.ElementsMatch(t, tc.wantObservations, gotObservations)
+
+			var gotObservationRefs []string
+			for _, ref := range onDemandDataset.DatasetMetadata.MetadataSet.Dataset[0].ObservationRef {
+				assert.Equal(t, ref.Accession, ref.Alias)
+				gotObservationRefs = append(gotObservationRefs, ref.Accession)
+			}
+			assert.ElementsMatch(t, tc.wantObservations, gotObservationRefs)
+
+			if tc.wantNoObserverMetdata {
+				assert.Nil(t, onDemandDataset.ObserverMetadata)
+			} else if assert.NotNil(t, onDemandDataset.ObserverMetadata) {
+				var gotObservers []string
+				for _, observer := range onDemandDataset.ObserverMetadata.MetadataSet.Observers {
+					assert.Equal(t, observer.Accession, observer.Alias)
+					gotObservers = append(gotObservers, observer.Accession)
+				}
+				assert.ElementsMatch(t, tc.wantObservers, gotObservers)
+			}
+
+			var gotSpecimens, gotBiologicalBeings, gotCases []string
+			for _, specimen := range onDemandDataset.SampleMetadata.MetadataSet.Specimens {
+				gotSpecimens = append(gotSpecimens, specimen.Accession)
+			}
+			for _, biologicalBeing := range onDemandDataset.SampleMetadata.MetadataSet.BiologicalBeings {
+				gotBiologicalBeings = append(gotBiologicalBeings, biologicalBeing.Accession)
+			}
+			for _, mdCase := range onDemandDataset.SampleMetadata.MetadataSet.Cases {
+				gotCases = append(gotCases, mdCase.Accession)
+			}
+			assert.ElementsMatch(t, tc.wantSpecimens, gotSpecimens)
+			assert.ElementsMatch(t, tc.wantBiologicalBeings, gotBiologicalBeings)
+			assert.ElementsMatch(t, tc.wantCases, gotCases)
+		})
 	}
 }

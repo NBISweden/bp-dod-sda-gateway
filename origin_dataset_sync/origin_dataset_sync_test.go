@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/NBISweden/bp-dod-sda-gateway/database"
 	"github.com/stretchr/testify/assert"
@@ -172,4 +173,34 @@ func TestSyncOriginDatasetMetadataStandard(t *testing.T) {
 			assert.ErrorIs(t, err, errTransactionStarted)
 		})
 	}
+}
+
+func TestTriggerSync(t *testing.T) {
+	t.Run("does_not_block_without_consumer_and_coalesces", func(t *testing.T) {
+		s := &originDatasetSync{manualSyncChan: make(chan context.Context, 1)}
+
+		done := make(chan struct{})
+		go func() {
+			s.triggerSync(context.Background())
+			s.triggerSync(context.Background())
+			s.triggerSync(context.Background())
+			close(done)
+		}()
+
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			t.Fatal("triggerSync blocked")
+		}
+		assert.Len(t, s.manualSyncChan, 1)
+	})
+
+	t.Run("ignored_when_sync_in_progress", func(t *testing.T) {
+		s := &originDatasetSync{manualSyncChan: make(chan context.Context, 1)}
+		s.syncingInProgress.Store(true)
+
+		s.triggerSync(context.Background())
+
+		assert.Empty(t, s.manualSyncChan)
+	})
 }

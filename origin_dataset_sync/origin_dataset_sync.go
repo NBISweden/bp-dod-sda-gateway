@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/NBISweden/bp-dod-sda-gateway/database"
@@ -25,11 +25,10 @@ type syncer interface {
 }
 
 type originDatasetSync struct {
-	sync.RWMutex
-
 	httpClient *http.Client
 
-	syncingInProgress bool
+	// syncingInProgress is read by triggerSync from request goroutines while being written by the syncer goroutine
+	syncingInProgress atomic.Bool
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -38,7 +37,8 @@ type originDatasetSync struct {
 }
 
 var ods = &originDatasetSync{
-	manualSyncChan: make(chan context.Context),
+	// Buffered so triggerSync never blocks, a pending trigger is not yet consumed by the syncer coalesces further triggers
+	manualSyncChan: make(chan context.Context, 1),
 	httpClient: &http.Client{
 		Transport: otelhttp.NewTransport(http.DefaultTransport),
 	},
@@ -52,11 +52,16 @@ func Init(ctx context.Context) error {
 	return nil
 }
 
+// triggerSync triggers a sync of origin datasets unless a sync is already in progress or already triggered, it never blocks
 func (ods *originDatasetSync) triggerSync(ctx context.Context) {
-	if ods.syncingInProgress {
+	if ods.syncingInProgress.Load() {
 		return
 	}
-	ods.manualSyncChan <- ctx
+	select {
+	case ods.manualSyncChan <- ctx:
+	default:
+		// A sync has already been triggered but not yet started
+	}
 }
 
 type listSyncDatasetsResponse struct {
@@ -81,9 +86,9 @@ func (ods *originDatasetSync) syncer() {
 			syncCtx = manualSyncCtx
 		case <-time.After(syncInterval):
 		}
-		ods.syncingInProgress = true
+		ods.syncingInProgress.Store(true)
 		ods.syncOriginDatasets(syncCtx)
-		ods.syncingInProgress = false
+		ods.syncingInProgress.Store(false)
 	}
 }
 func (ods *originDatasetSync) syncOriginDatasets(ctx context.Context) {

@@ -2,6 +2,7 @@ package metadata_models
 
 import (
 	"encoding/xml"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -305,4 +306,104 @@ func assertRoundTrip[T any](t *testing.T, original T, marshaled []byte, target T
 
 	require.NoError(t, xml.Unmarshal(marshaled, target))
 	assert.Equal(t, original, target)
+}
+
+func TestAttributesEqual(t *testing.T) {
+	str := func(tag, value string) StringAttribute {
+		return StringAttribute{Tag: tag, Value: &NullableString{Value: &value}}
+	}
+	nilStr := func(tag string) StringAttribute {
+		return StringAttribute{Tag: tag, Value: &NullableString{Nil: true}}
+	}
+
+	for _, tc := range []struct {
+		name string
+		a, b *Attributes
+		want bool
+	}{
+		{name: "both_nil", a: nil, b: nil, want: true},
+		{name: "one_nil", a: &Attributes{}, b: nil, want: false},
+		{name: "both_empty", a: &Attributes{}, b: &Attributes{}, want: true},
+		{
+			name: "same_order",
+			a:    &Attributes{StringAttributes: []StringAttribute{str("a", "1"), str("b", "2")}},
+			b:    &Attributes{StringAttributes: []StringAttribute{str("a", "1"), str("b", "2")}},
+			want: true,
+		}, {
+			name: "different_order",
+			a:    &Attributes{StringAttributes: []StringAttribute{str("a", "1"), str("b", "2")}},
+			b:    &Attributes{StringAttributes: []StringAttribute{str("b", "2"), str("a", "1")}},
+			want: true,
+		}, {
+			name: "duplicate_tags_different_order",
+			a:    &Attributes{StringAttributes: []StringAttribute{str("a", "1"), str("a", "2"), str("b", "3")}},
+			b:    &Attributes{StringAttributes: []StringAttribute{str("b", "3"), str("a", "2"), str("a", "1")}},
+			want: true,
+		}, {
+			name: "duplicate_tags_different_values",
+			a:    &Attributes{StringAttributes: []StringAttribute{str("a", "1"), str("a", "1")}},
+			b:    &Attributes{StringAttributes: []StringAttribute{str("a", "1"), str("a", "2")}},
+			want: false,
+		}, {
+			name: "different_value",
+			a:    &Attributes{StringAttributes: []StringAttribute{str("a", "1")}},
+			b:    &Attributes{StringAttributes: []StringAttribute{str("a", "2")}},
+			want: false,
+		}, {
+			name: "nil_vs_empty_value",
+			a:    &Attributes{StringAttributes: []StringAttribute{nilStr("a")}},
+			b:    &Attributes{StringAttributes: []StringAttribute{{Tag: "a", Value: &NullableString{}}}},
+			want: false,
+		}, {
+			name: "different_lengths",
+			a:    &Attributes{StringAttributes: []StringAttribute{str("a", "1")}},
+			b:    &Attributes{StringAttributes: []StringAttribute{str("a", "1"), str("b", "2")}},
+			want: false,
+		}, {
+			name: "nested_set_attributes_different_order",
+			a: &Attributes{SetAttributes: []SetAttribute{{Tag: "set", Value: &NullableAttributes{Value: &Attributes{
+				StringAttributes: []StringAttribute{str("a", "1"), str("b", "2")},
+			}}}}},
+			b: &Attributes{SetAttributes: []SetAttribute{{Tag: "set", Value: &NullableAttributes{Value: &Attributes{
+				StringAttributes: []StringAttribute{str("b", "2"), str("a", "1")},
+			}}}}},
+			want: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var aBefore, bBefore []StringAttribute
+			if tc.a != nil {
+				aBefore = slices.Clone(tc.a.StringAttributes)
+			}
+			if tc.b != nil {
+				bBefore = slices.Clone(tc.b.StringAttributes)
+			}
+
+			assert.Equal(t, tc.want, tc.a.Equal(tc.b))
+			assert.Equal(t, tc.want, tc.b.Equal(tc.a))
+
+			// Equal should not modify the order of the attributes
+			if tc.a != nil {
+				assert.Equal(t, aBefore, tc.a.StringAttributes)
+			}
+			if tc.b != nil {
+				assert.Equal(t, bBefore, tc.b.StringAttributes)
+			}
+		})
+	}
+}
+
+func TestNullableEqualComparesNil(t *testing.T) {
+	assert.False(t, (&NullableString{Nil: true}).Equal(&NullableString{}))
+	assert.True(t, (&NullableString{Nil: true}).Equal(&NullableString{Nil: true}))
+	assert.False(t, (&NullableFloat{Nil: true}).Equal(&NullableFloat{}))
+	assert.True(t, (&NullableFloat{Nil: true}).Equal(&NullableFloat{Nil: true}))
+	assert.False(t, (&NullableAttributes{Nil: true}).Equal(&NullableAttributes{}))
+	assert.True(t, (&NullableAttributes{Nil: true}).Equal(&NullableAttributes{Nil: true}))
+	assert.False(t, (&NullableCodeAttributeValue{Nil: true}).Equal(&NullableCodeAttributeValue{}))
+	assert.True(t, (&NullableCodeAttributeValue{Nil: true}).Equal(&NullableCodeAttributeValue{Nil: true}))
+
+	value := &CodeAttributeValue{Code: "1", Scheme: "s", Meaning: "m"}
+	assert.True(t, (&NullableCodeAttributeValue{Value: value}).Equal(&NullableCodeAttributeValue{Value: value}))
+	assert.False(t, (&NullableCodeAttributeValue{Value: value}).Equal(&NullableCodeAttributeValue{Value: &CodeAttributeValue{Code: "2"}}))
 }

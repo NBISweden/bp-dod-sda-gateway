@@ -3,9 +3,7 @@ package metadata_models
 
 import (
 	"encoding/xml"
-	"slices"
 	"strconv"
-	"strings"
 )
 
 type Reference struct {
@@ -96,90 +94,39 @@ type Attributes struct {
 	SetAttributes         []SetAttribute         `xml:"SET_ATTRIBUTE"`
 }
 
+// Equal compares the attributes regardless of the order of the attributes, without modifying either of them
 func (a *Attributes) Equal(compare *Attributes) bool {
-	if compare == nil && a != nil {
+	if compare == nil || a == nil {
+		// Equal if both are nil
+		return compare == a
+	}
+
+	return equalUnordered(a.StringAttributes, compare.StringAttributes, (*StringAttribute).Equal) &&
+		equalUnordered(a.NumericAttributes, compare.NumericAttributes, (*NumericAttribute).Equal) &&
+		equalUnordered(a.MeasurementAttributes, compare.MeasurementAttributes, (*MeasurementAttribute).Equal) &&
+		equalUnordered(a.CodeAttributes, compare.CodeAttributes, (*CodeAttribute).Equal) &&
+		equalUnordered(a.SetAttributes, compare.SetAttributes, (*SetAttribute).Equal)
+}
+
+// equalUnordered returns true if a and b contain equal elements regardless of order, duplicates are matched one to one
+func equalUnordered[T any](a, b []T, equal func(x, y *T) bool) bool {
+	if len(a) != len(b) {
 		return false
 	}
 
-	if compare != nil && a == nil {
-		return false
-	}
+	matched := make([]bool, len(b))
+	for i := range a {
+		found := false
+		for j := range b {
+			if matched[j] || !equal(&a[i], &b[j]) {
+				continue
+			}
+			matched[j] = true
+			found = true
 
-	if compare == nil {
-		// Both have nil value
-		return true
-	}
-
-	if len(compare.StringAttributes) != len(a.StringAttributes) ||
-		len(compare.NumericAttributes) != len(a.NumericAttributes) ||
-		len(compare.MeasurementAttributes) != len(a.MeasurementAttributes) ||
-		len(compare.CodeAttributes) != len(a.CodeAttributes) ||
-		len(compare.SetAttributes) != len(a.SetAttributes) {
-		return false
-	}
-
-	// Sort both to ensure same order
-	slices.SortFunc(compare.StringAttributes, func(a, b StringAttribute) int {
-		return strings.Compare(a.Tag, b.Tag)
-	})
-	slices.SortFunc(a.StringAttributes, func(a, b StringAttribute) int {
-		return strings.Compare(a.Tag, b.Tag)
-	})
-
-	for i, sa := range a.StringAttributes {
-		if !sa.Equal(&compare.StringAttributes[i]) {
-			return false
+			break
 		}
-	}
-
-	slices.SortFunc(compare.NumericAttributes, func(a, b NumericAttribute) int {
-		return strings.Compare(a.Tag, b.Tag)
-	})
-	slices.SortFunc(a.NumericAttributes, func(a, b NumericAttribute) int {
-		return strings.Compare(a.Tag, b.Tag)
-	})
-
-	for i, na := range a.NumericAttributes {
-		if !na.Equal(&compare.NumericAttributes[i]) {
-			return false
-		}
-	}
-
-	slices.SortFunc(compare.MeasurementAttributes, func(a, b MeasurementAttribute) int {
-		return strings.Compare(a.Tag, b.Tag)
-	})
-	slices.SortFunc(a.MeasurementAttributes, func(a, b MeasurementAttribute) int {
-		return strings.Compare(a.Tag, b.Tag)
-	})
-
-	for i, ma := range a.MeasurementAttributes {
-		if !ma.Equal(&compare.MeasurementAttributes[i]) {
-			return false
-		}
-	}
-
-	slices.SortFunc(compare.CodeAttributes, func(a, b CodeAttribute) int {
-		return strings.Compare(a.Tag, b.Tag)
-	})
-	slices.SortFunc(a.CodeAttributes, func(a, b CodeAttribute) int {
-		return strings.Compare(a.Tag, b.Tag)
-	})
-
-	for i, ca := range a.CodeAttributes {
-		if !ca.Equal(&compare.CodeAttributes[i]) {
-			return false
-		}
-	}
-
-	slices.SortFunc(compare.SetAttributes, func(a, b SetAttribute) int {
-		return strings.Compare(a.Tag, b.Tag)
-	})
-	slices.SortFunc(a.SetAttributes, func(a, b SetAttribute) int {
-		return strings.Compare(a.Tag, b.Tag)
-	})
-
-	for i, sa := range a.SetAttributes {
-		if !sa.Equal(&compare.SetAttributes[i]) {
+		if !found {
 			return false
 		}
 	}
@@ -350,6 +297,10 @@ func (ns *NullableString) Equal(compare *NullableString) bool {
 		return true
 	}
 
+	if ns.Nil != compare.Nil {
+		return false
+	}
+
 	if (compare.Value == nil && ns.Value != nil) ||
 		(compare.Value != nil && ns.Value == nil) {
 		return false
@@ -430,6 +381,10 @@ func (nf *NullableFloat) Equal(compare *NullableFloat) bool {
 	if compare == nil {
 		// Both have nil value
 		return true
+	}
+
+	if nf.Nil != compare.Nil {
+		return false
 	}
 
 	if (compare.Value == nil && nf.Value != nil) ||
@@ -614,6 +569,10 @@ func (na *NullableAttributes) Equal(compare *NullableAttributes) bool {
 		return true
 	}
 
+	if na.Nil != compare.Nil {
+		return false
+	}
+
 	if (compare.Value == nil && na.Value != nil) ||
 		(compare.Value != nil && na.Value == nil) {
 		return false
@@ -639,6 +598,10 @@ func (ncav *NullableCodeAttributeValue) Equal(compare *NullableCodeAttributeValu
 	if compare == nil {
 		// Both are nil
 		return true
+	}
+
+	if ncav.Nil != compare.Nil {
+		return false
 	}
 
 	return ncav.Value.Equal(compare.Value)

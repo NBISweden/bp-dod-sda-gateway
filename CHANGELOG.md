@@ -15,6 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On demand datasets are generated using Metadata Standard v3.0.0
 - Encrypted file checksums are no longer included in on demand dataset image metadata
 - Origin datasets with an unsupported metadata standard version, or with image files lacking an unencrypted checksum, are skipped during sync
+- Simplify on demand dataset entity selection by indexing origin dataset entities by accession
+
+### Fixed
+- Aliases of observations linked to biological beings or cases were not replaced with accessions in on demand datasets
+- Building an on demand dataset modified the origin dataset metadata
+- Data race on origin dataset sync in progress flag, and triggering a sync could block until an ongoing sync finished
+- Attributes equality check sorted attributes in place and did not handle duplicate tags
+- Nullable values equality check ignored the nil flag
+- Fix possible panic if origin dataset rems entry has zero or more rems entities during syncing 
 
 ## [0.1.3] - 2026-11-30
 
