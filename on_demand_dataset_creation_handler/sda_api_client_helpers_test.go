@@ -116,10 +116,10 @@ func (m *mockDatabase) GetOnDemandDatasetRemsMetadata(_ context.Context, dataset
 	return args.Get(0).(*metadata_models.RemsSet), args.Error(1)
 }
 
-func (m *mockDatabase) GetOnDemandDatasetFromImageAccessionsHash(_ context.Context, imageAccessionHash string) (string, bool, error) {
+func (m *mockDatabase) GetOnDemandDatasetFromImageAccessionsHash(_ context.Context, imageAccessionHash string) (string, error) {
 	args := m.Called(imageAccessionHash)
 
-	return args.String(0), args.Bool(1), args.Error(2)
+	return args.String(0), args.Error(1)
 }
 
 func (m *mockDatabase) IsOnDemandDatasetReleased(_ context.Context, dodDatasetAccession string) (bool, error) {

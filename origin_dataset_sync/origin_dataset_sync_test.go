@@ -112,7 +112,10 @@ func TestGetOriginDatasetMetadataV3Files(t *testing.T) {
 	files["METADATA/annotation_task.xml"] = testAnnotationTaskXML
 	setupMetadataSubmitter(t, files)
 
-	od, err := ods.getOriginDatasetMetadata(context.Background(), "aa-Dataset-1")
+	zippedOD, err := ods.getOriginDatasetMetadataZipped(context.Background(), "aa-Dataset-1")
+	require.NoError(t, err)
+
+	od, err := ods.parseZippedOriginDatasetMetadata(context.Background(), "aa-Dataset-1", zippedOD)
 	require.NoError(t, err)
 
 	require.NotNil(t, od.Annotator)

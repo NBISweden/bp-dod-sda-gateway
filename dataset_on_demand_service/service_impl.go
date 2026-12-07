@@ -56,7 +56,7 @@ func (d *serviceImpl) RequestDatasetCreation(ctx context.Context, c *connect.Req
 	imageAccessionHash := hashImageAccessions(c.Msg.GetImageAccessions())
 	// Possible future improvement, lock by the imageAccessionHash to avoid race condition when multiple concurrent requests to create same dataset
 
-	existingOnDemandDatasetAccession, datasetReleased, err := database.GetOnDemandDatasetFromImageAccessionsHash(ctx, imageAccessionHash)
+	existingOnDemandDatasetAccession, err := database.GetOnDemandDatasetFromImageAccessionsHash(ctx, imageAccessionHash)
 	if err != nil {
 		span.Error("failed to check for existing on demand dataset image accessions hash", err)
 
@@ -64,30 +64,7 @@ func (d *serviceImpl) RequestDatasetCreation(ctx context.Context, c *connect.Req
 	}
 
 	if existingOnDemandDatasetAccession != "" {
-		if err := database.InsertOnDemandDatasetRequest(ctx, user, userEmail, existingOnDemandDatasetAccession, c.Msg.GetLabel()); err != nil {
-			switch {
-			case errors.Is(err, database.ErrAlreadyExists):
-				return nil, connect.NewError(connect.CodeAlreadyExists, nil)
-			default:
-				span.Error("failed to insert on demand dataset request", err)
-
-				return nil, connect.NewError(connect.CodeInternal, nil)
-			}
-		}
-
-		if datasetReleased {
-			// Since dataset is released, send rems notification directly as dataset should already be ready for rems request
-			if err := on_demand_dataset_creation_handler.SendUserEmailNotification(ctx, existingOnDemandDatasetAccession, userEmail); err != nil {
-				span.Warn("failed to send rems notification email to user", slog.Any("error", err))
-
-				// No error return here as we do not notification email to fail returning the dataset accession ID as released dataset exists,
-				// request was inserted, so a retry from user would fail with CodeAlreadyExists
-			}
-		}
-
-		return connect.NewResponse(&dodservice.RequestDatasetCreationResponse{
-			OnDemandDatasetAccession: existingOnDemandDatasetAccession,
-		}), nil
+		return d.handleExistingOnDemandDataset(ctx, span, user, userEmail, existingOnDemandDatasetAccession, c.Msg.GetLabel())
 	}
 
 	originDatasetImages := make(map[string]map[string]struct{})
@@ -365,4 +342,37 @@ func (d *serviceImpl) getUserEmail(ctx context.Context, userToken string) (strin
 	}
 
 	return parsedRsp.Email, nil
+}
+
+func (d *serviceImpl) handleExistingOnDemandDataset(ctx context.Context, span observability.Span, user, userEmail, existingOnDemandDatasetAccession, label string) (*connect.Response[dodservice.RequestDatasetCreationResponse], error) {
+	if err := database.InsertOnDemandDatasetRequest(ctx, user, userEmail, existingOnDemandDatasetAccession, label); err != nil {
+		switch {
+		case errors.Is(err, database.ErrAlreadyExists):
+			return nil, connect.NewError(connect.CodeAlreadyExists, nil)
+		default:
+			span.Error("failed to insert on demand dataset request", err)
+
+			return nil, connect.NewError(connect.CodeInternal, nil)
+		}
+	}
+	datasetReleased, err := database.IsOnDemandDatasetReleased(ctx, existingOnDemandDatasetAccession)
+	if err != nil {
+		span.Error("failed to check if existing on demand dataset is released", err)
+
+		return nil, connect.NewError(connect.CodeInternal, nil)
+	}
+
+	if datasetReleased {
+		// Since dataset is released, send rems notification directly as dataset should already be ready for rems request
+		if err := on_demand_dataset_creation_handler.SendUserEmailNotification(ctx, existingOnDemandDatasetAccession, userEmail); err != nil {
+			span.Warn("failed to send rems notification email to user", slog.Any("error", err))
+
+			// No error return here as we do not notification email to fail returning the dataset accession ID as released dataset exists,
+			// request was inserted, so a retry from user would fail with CodeAlreadyExists
+		}
+	}
+
+	return connect.NewResponse(&dodservice.RequestDatasetCreationResponse{
+		OnDemandDatasetAccession: existingOnDemandDatasetAccession,
+	}), nil
 }

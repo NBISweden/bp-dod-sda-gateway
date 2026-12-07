@@ -434,12 +434,12 @@ func (oddch *onDemandDatasatCreationHandler) createRemsResources(ctx context.Con
 		return fmt.Errorf("failed to create rems catalog item for on demand dataset: %w", err)
 	}
 
-	if err := sendEmailNotifications(ctx, datasetAccession); err != nil {
-		return fmt.Errorf("failed to send email notifications: %w", err)
-	}
-
 	if err := database.SetOnDemandDatasetReleased(ctx, datasetAccession); err != nil {
 		return fmt.Errorf("failed to set on demand dataset as released: %w", err)
+	}
+
+	if err := sendEmailNotifications(ctx, datasetAccession); err != nil {
+		return fmt.Errorf("failed to send email notifications: %w", err)
 	}
 
 	return nil

@@ -9,27 +9,26 @@ import (
 const GetOnDemandDatasetFromImageAccessionsHashQuery = "GetOnDemandDatasetFromImageAccessionsHash"
 
 func init() {
-	queries[GetOnDemandDatasetFromImageAccessionsHashQuery] = `SELECT accession, released_at IS NOT NULL AS released 
+	queries[GetOnDemandDatasetFromImageAccessionsHashQuery] = `SELECT accession 
 FROM on_demand_dataset  
 WHERE image_accessions_hash = $1;`
 }
 
-func (db *pgDb) getOnDemandDatasetFromImageAccessionsHash(ctx context.Context, tx *sql.Tx, imageAccessionHash string) (string, bool, error) {
+func (db *pgDb) getOnDemandDatasetFromImageAccessionsHash(ctx context.Context, tx *sql.Tx, imageAccessionHash string) (string, error) {
 	stmt, err := db.getPreparedStmt(tx, GetOnDemandDatasetFromImageAccessionsHashQuery)
 	if err != nil {
-		return "", false, err
+		return "", err
 	}
 
 	var accession string
-	var released bool
 
-	if err := stmt.QueryRowContext(ctx, imageAccessionHash).Scan(&accession, &released); err != nil {
+	if err := stmt.QueryRowContext(ctx, imageAccessionHash).Scan(&accession); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return "", false, nil
+			return "", nil
 		}
 
-		return "", false, err
+		return "", err
 	}
 
-	return accession, released, nil
+	return accession, nil
 }

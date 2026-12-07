@@ -263,7 +263,7 @@ func (db *pgDb) IsOnDemandDatasetReleased(ctx context.Context, onDemandDatasetAc
 	return db.isOnDemandDatasetReleased(ctx, nil, onDemandDatasetAccession)
 }
 
-func (db *pgDb) GetOnDemandDatasetFromImageAccessionsHash(ctx context.Context, imageAccessionHash string) (string, bool, error) {
+func (db *pgDb) GetOnDemandDatasetFromImageAccessionsHash(ctx context.Context, imageAccessionHash string) (string, error) {
 	return db.getOnDemandDatasetFromImageAccessionsHash(ctx, nil, imageAccessionHash)
 }
 func (db *pgDb) GetOnDemandDatasetRemsMetadata(ctx context.Context, onDemandDatasetAccession string) (*metadata_models.RemsSet, error) {

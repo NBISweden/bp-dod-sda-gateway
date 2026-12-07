@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -39,8 +40,8 @@ type fileInfo struct {
 	DatasetAccession string
 }
 
-func (ods *originDatasetSync) getOriginDatasetMetadata(ctx context.Context, datasetAccession string) (*originDataset, error) {
-	ctx, span := observability.StartSpan(ctx, "getOriginDatasetMetadata", attribute.String("dataset-accession", datasetAccession))
+func (ods *originDatasetSync) getOriginDatasetMetadataZipped(ctx context.Context, datasetAccession string) (*zip.Reader, error) {
+	ctx, span := observability.StartSpan(ctx, "getOriginDatasetMetadataZipped", attribute.String("dataset-accession", datasetAccession))
 	defer span.End()
 
 	syncUrl, err := url.JoinPath(metadataSubmitterURL, "sync", datasetAccession)
@@ -65,7 +66,13 @@ func (ods *originDatasetSync) getOriginDatasetMetadata(ctx context.Context, data
 		_ = rsp.Body.Close()
 	}()
 
-	if rsp.StatusCode != http.StatusOK {
+	switch rsp.StatusCode {
+	case http.StatusOK:
+	case http.StatusNotFound:
+		span.Warn("origin dataset metadata not found in metadata submitter sync API")
+
+		return nil, nil
+	default:
 		return nil, fmt.Errorf("get dataset metadata unexpected status code: %s", rsp.Status)
 	}
 
@@ -78,6 +85,12 @@ func (ods *originDatasetSync) getOriginDatasetMetadata(ctx context.Context, data
 	if err != nil {
 		return nil, fmt.Errorf("failed to create zip reader from response body: %w", err)
 	}
+
+	return zr, nil
+}
+func (ods *originDatasetSync) parseZippedOriginDatasetMetadata(ctx context.Context, datasetAccession string, zr *zip.Reader) (*originDataset, error) {
+	_, span := observability.StartSpan(ctx, "parseZippedOriginDatasetMetadata", attribute.String("dataset-accession", datasetAccession))
+	defer span.End()
 
 	od := new(originDataset)
 	od.Accession = datasetAccession
@@ -129,6 +142,8 @@ func (ods *originDatasetSync) getOriginDatasetMetadata(ctx context.Context, data
 				break
 			}
 			if len(remsEntry.Rems) != 1 {
+				err = errors.New("rems set has zero or more than one rems entry")
+
 				break
 			}
 			workflowID, parseErr := strconv.Atoi(remsEntry.Rems[0].WorkflowId)

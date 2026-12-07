@@ -148,10 +148,10 @@ func (m *mockDatabase) GetOnDemandDatasetRemsMetadata(_ context.Context, dataset
 	return args.Get(0).(*metadata_models.RemsSet), args.Error(1)
 }
 
-func (m *mockDatabase) GetOnDemandDatasetFromImageAccessionsHash(_ context.Context, imageAccessionHash string) (string, bool, error) {
+func (m *mockDatabase) GetOnDemandDatasetFromImageAccessionsHash(_ context.Context, imageAccessionHash string) (string, error) {
 	args := m.Called(imageAccessionHash)
 
-	return args.String(0), args.Bool(1), args.Error(2)
+	return args.String(0), args.Error(1)
 }
 
 func (m *mockDatabase) IsOnDemandDatasetReleased(_ context.Context, dodDatasetAccession string) (bool, error) {
@@ -218,7 +218,7 @@ func TestRequestDatasetCreation(t *testing.T) {
 			},
 			mockDatabaseOn: func() *mockDatabase {
 				mockDB := &mockDatabase{}
-				mockDB.On("GetOnDemandDatasetFromImageAccessionsHash", mock.Anything).Return("", false, nil).Once()
+				mockDB.On("GetOnDemandDatasetFromImageAccessionsHash", mock.Anything).Return("", nil).Once()
 				mockDB.On("GetOriginDatasetAccessionFromImageAccession", "image_1").Return("dataset_1", nil).Once()
 				mockDB.On("GetOriginDatasetAccessionFromImageAccession", "image_2").Return("dataset_2", nil).Once()
 				mockDB.On("GetOriginDatasetAccessionFromImageAccession", "image_3").Return("dataset_3", nil).Once()
@@ -681,7 +681,7 @@ func TestRequestDatasetCreation(t *testing.T) {
 			},
 			mockDatabaseOn: func() *mockDatabase {
 				mockDB := &mockDatabase{}
-				mockDB.On("GetOnDemandDatasetFromImageAccessionsHash", mock.Anything).Return("", false, nil).Once()
+				mockDB.On("GetOnDemandDatasetFromImageAccessionsHash", mock.Anything).Return("", nil).Once()
 				mockDB.On("GetOriginDatasetAccessionFromImageAccession", "image_1").Return("dataset_1", nil).Once()
 				mockDB.On("GetOriginDatasetAccessionFromImageAccession", "image_2").Return("dataset_2", nil).Once()
 				mockDB.On("GetOriginDataset", "dataset_1").Return(&models.OriginDataset{
@@ -710,7 +710,7 @@ func TestRequestDatasetCreation(t *testing.T) {
 			},
 			mockDatabaseOn: func() *mockDatabase {
 				mockDB := &mockDatabase{}
-				mockDB.On("GetOnDemandDatasetFromImageAccessionsHash", mock.Anything).Return("", false, nil).Once()
+				mockDB.On("GetOnDemandDatasetFromImageAccessionsHash", mock.Anything).Return("", nil).Once()
 				mockDB.On("GetOriginDatasetAccessionFromImageAccession", "image_1").Return("dataset_1", nil).Once()
 				mockDB.On("GetOriginDatasetAccessionFromImageAccession", "image_2").Return("dataset_2", nil).Once()
 				mockDB.On("GetOriginDataset", "dataset_1").Return(&models.OriginDataset{
@@ -775,7 +775,7 @@ func TestRequestDatasetCreation(t *testing.T) {
 			},
 			mockDatabaseOn: func() *mockDatabase {
 				mockDB := &mockDatabase{}
-				mockDB.On("GetOnDemandDatasetFromImageAccessionsHash", mock.Anything).Return("", false, nil).Once()
+				mockDB.On("GetOnDemandDatasetFromImageAccessionsHash", mock.Anything).Return("", nil).Once()
 				mockDB.On("GetOriginDatasetAccessionFromImageAccession", "image_1").Return("dataset_1", nil).Once()
 				mockDB.On("GetOriginDatasetAccessionFromImageAccession", "image_2").Return("dataset_2", nil).Once()
 				mockDB.On("GetOriginDataset", "dataset_1").Return(&models.OriginDataset{
@@ -844,7 +844,8 @@ func TestRequestDatasetCreation(t *testing.T) {
 			mockDatabaseOn: func() *mockDatabase {
 				mockDB := &mockDatabase{}
 				expectedImageHash := hashImageAccessions([]string{"image_1", "image_2", "image_3"})
-				mockDB.On("GetOnDemandDatasetFromImageAccessionsHash", expectedImageHash).Return("existing_id", true, nil).Once()
+				mockDB.On("GetOnDemandDatasetFromImageAccessionsHash", expectedImageHash).Return("existing_id", nil).Once()
+				mockDB.On("IsOnDemandDatasetReleased", "existing_id").Return(true, nil).Once()
 				mockDB.On("InsertOnDemandDatasetRequest", "unit_test_user", "unit@test.mock", "existing_id", "").Return(nil).Once()
 
 				return mockDB
@@ -861,7 +862,8 @@ func TestRequestDatasetCreation(t *testing.T) {
 			mockDatabaseOn: func() *mockDatabase {
 				mockDB := &mockDatabase{}
 				expectedImageHash := hashImageAccessions([]string{"image_1", "image_2", "image_3"})
-				mockDB.On("GetOnDemandDatasetFromImageAccessionsHash", expectedImageHash).Return("existing_id", false, nil).Once()
+				mockDB.On("GetOnDemandDatasetFromImageAccessionsHash", expectedImageHash).Return("existing_id", nil).Once()
+				mockDB.On("IsOnDemandDatasetReleased", "existing_id").Return(false, nil).Once()
 				mockDB.On("InsertOnDemandDatasetRequest", "unit_test_user", "unit@test.mock", "existing_id", "").Return(nil).Once()
 
 				return mockDB

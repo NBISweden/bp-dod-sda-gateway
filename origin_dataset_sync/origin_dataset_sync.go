@@ -172,9 +172,22 @@ func (ods *originDatasetSync) syncOriginDataset(ctx context.Context, datasetAcce
 	ctx, span := observability.StartSpan(ctx, "syncOriginDataset", attribute.String("dataset-accession", datasetAccession))
 	defer span.End()
 
-	od, err := ods.getOriginDatasetMetadata(ctx, datasetAccession)
+	zippedOD, err := ods.getOriginDatasetMetadataZipped(ctx, datasetAccession)
 	if err != nil {
 		return fmt.Errorf("failed to get origin dataset metadata: %w", err)
+	}
+
+	if zippedOD == nil {
+		span.Warn("origin dataset metadata not found, skipping dataset")
+
+		return nil
+	}
+
+	od, err := ods.parseZippedOriginDatasetMetadata(ctx, datasetAccession, zippedOD)
+	if err != nil {
+		span.Warn("failed to parse zipped origin dataset metadata, skipping dataset", slog.Any("error", err))
+
+		return nil
 	}
 
 	if od.Policy == nil || len(od.Policy.Policies) != 1 {

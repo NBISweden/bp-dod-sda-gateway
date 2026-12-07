@@ -70,7 +70,7 @@ func (tx *pgTx) SetOnDemandDatasetReleased(ctx context.Context, onDemandDatasetA
 func (tx *pgTx) IsOnDemandDatasetReleased(ctx context.Context, onDemandDatasetAccession string) (bool, error) {
 	return tx.isOnDemandDatasetReleased(ctx, tx.tx, onDemandDatasetAccession)
 }
-func (tx *pgTx) GetOnDemandDatasetFromImageAccessionsHash(ctx context.Context, imageAccessionHash string) (string, bool, error) {
+func (tx *pgTx) GetOnDemandDatasetFromImageAccessionsHash(ctx context.Context, imageAccessionHash string) (string, error) {
 	return tx.getOnDemandDatasetFromImageAccessionsHash(ctx, tx.tx, imageAccessionHash)
 }
 func (tx *pgTx) GetOnDemandDatasetRemsMetadata(ctx context.Context, onDemandDatasetAccession string) (*metadata_models.RemsSet, error) {

@@ -42,7 +42,7 @@ type functions interface {
 	ListUnreleasedOnDemandDatasetMetadataFiles(ctx context.Context) (map[string]map[metadata_models.MetadataFileType]string, error)
 
 	GetOnDemandDatasetRemsMetadata(ctx context.Context, datasetAccession string) (*metadata_models.RemsSet, error)
-	GetOnDemandDatasetFromImageAccessionsHash(ctx context.Context, imageAccessionHash string) (string, bool, error)
+	GetOnDemandDatasetFromImageAccessionsHash(ctx context.Context, imageAccessionHash string) (string, error)
 	IsOnDemandDatasetReleased(ctx context.Context, dodDatasetAccession string) (bool, error)
 
 	SetOnDemandDatasetReleased(ctx context.Context, datasetAccession string) error
@@ -91,7 +91,7 @@ func IsOnDemandDatasetReleased(ctx context.Context, dodDatasetAccession string) 
 	return db.IsOnDemandDatasetReleased(ctx, dodDatasetAccession)
 }
 
-func GetOnDemandDatasetFromImageAccessionsHash(ctx context.Context, imageAccessionHash string) (string, bool, error) {
+func GetOnDemandDatasetFromImageAccessionsHash(ctx context.Context, imageAccessionHash string) (string, error) {
 	return db.GetOnDemandDatasetFromImageAccessionsHash(ctx, imageAccessionHash)
 }
 
